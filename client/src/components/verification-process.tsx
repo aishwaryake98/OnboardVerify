@@ -1,17 +1,20 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type Customer } from "@shared/schema";
 
 interface VerificationProcessProps {
   isProcessing: boolean;
   verificationResults: any[];
   onBackToUpload: () => void;
+  customer: Customer;
 }
 
 export function VerificationProcess({
   isProcessing,
   verificationResults,
   onBackToUpload,
+  customer,
 }: VerificationProcessProps) {
   const [progress, setProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState(0);
@@ -206,6 +209,14 @@ export function VerificationProcess({
           {!isProcessing && verificationResults.length > 0 && (
             <Button
               type="button"
+              onClick={() => {
+                const link = document.createElement('a');
+                link.href = `/api/customers/${customer.id}/download-report`;
+                link.download = `verification-report-${customer.firstName}-${customer.lastName}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+              }}
               className="bg-primary-600 text-white px-6 py-2 rounded-lg hover:bg-primary-700 transition-colors"
               data-testid="button-download-report"
             >

@@ -6,12 +6,14 @@ interface VerificationSidebarProps {
   currentStep: number;
   verificationResults: any[];
   customer: Customer | null;
+  onStartNewVerification: () => void;
 }
 
 export function VerificationSidebar({
   currentStep,
   verificationResults,
   customer,
+  onStartNewVerification,
 }: VerificationSidebarProps) {
   const getOverallStatus = () => {
     if (verificationResults.length === 0) return null;
@@ -195,6 +197,16 @@ export function VerificationSidebar({
             {/* Actions */}
             <div className="mt-6 pt-4 border-t border-slate-200 space-y-2">
               <Button 
+                onClick={() => {
+                  if (customer) {
+                    const link = document.createElement('a');
+                    link.href = `/api/customers/${customer.id}/download-report`;
+                    link.download = `verification-report-${customer.firstName}-${customer.lastName}.json`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }
+                }}
                 className="w-full bg-primary-600 text-white hover:bg-primary-700 transition-colors"
                 data-testid="button-download-report"
               >
@@ -202,6 +214,7 @@ export function VerificationSidebar({
                 Download Report
               </Button>
               <Button 
+                onClick={onStartNewVerification}
                 variant="outline"
                 className="w-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
                 data-testid="button-new-verification"

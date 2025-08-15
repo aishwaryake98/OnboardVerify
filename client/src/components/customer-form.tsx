@@ -1,3 +1,4 @@
+import React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCustomerSchema, type InsertCustomer, type Customer } from "@shared/schema";
@@ -13,6 +14,9 @@ import { useToast } from "@/hooks/use-toast";
 
 interface CustomerFormProps {
   onSubmit: (customer: Customer) => void;
+  onFormDataChange?: (data: InsertCustomer) => void;
+  onClearForm?: () => void;
+  initialData?: InsertCustomer | null;
 }
 
 const countryCodes = [
@@ -26,12 +30,12 @@ const countryCodes = [
   { value: "+86", label: "+86 (CN)" },
 ];
 
-export function CustomerForm({ onSubmit }: CustomerFormProps) {
+export function CustomerForm({ onSubmit, onFormDataChange, onClearForm, initialData }: CustomerFormProps) {
   const { toast } = useToast();
   
   const form = useForm<InsertCustomer>({
     resolver: zodResolver(insertCustomerSchema),
-    defaultValues: {
+    defaultValues: initialData || {
       firstName: "",
       lastName: "",
       dateOfBirth: "",
@@ -41,6 +45,21 @@ export function CustomerForm({ onSubmit }: CustomerFormProps) {
       email: "",
     },
   });
+
+  // Watch form changes and notify parent
+  const watchedValues = form.watch();
+  React.useEffect(() => {
+    if (onFormDataChange && Object.values(watchedValues).some(value => value !== "")) {
+      onFormDataChange(watchedValues);
+    }
+  }, [watchedValues, onFormDataChange]);
+
+  // Update form when initialData changes
+  React.useEffect(() => {
+    if (initialData) {
+      form.reset(initialData);
+    }
+  }, [initialData, form]);
 
   const createCustomerMutation = useMutation({
     mutationFn: async (data: InsertCustomer) => {
@@ -68,7 +87,16 @@ export function CustomerForm({ onSubmit }: CustomerFormProps) {
   };
 
   const handleClearForm = () => {
-    form.reset();
+    form.reset({
+      firstName: "",
+      lastName: "",
+      dateOfBirth: "",
+      address: "",
+      countryCode: "+1",
+      mobile: "",
+      email: "",
+    });
+    onClearForm?.();
   };
 
   return (

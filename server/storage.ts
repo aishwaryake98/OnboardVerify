@@ -1,7 +1,7 @@
-import { type User, type InsertUser, type Customer, type InsertCustomer, type Document, type InsertDocument, type VerificationResult, type InsertVerificationResult } from "@shared/schema";
+import { type User, type InsertUser, type Customer, type InsertCustomer, type Document, type InsertDocument, type VerificationResult, type InsertVerificationResult, type OtpVerification, type InsertOtpVerification } from "@shared/schema";
 import { db } from "./db";
-import { users, customers, documents, verificationResults } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { users, customers, documents, verificationResults, otpVerifications } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -23,6 +23,11 @@ export interface IStorage {
   getVerificationResult(id: string): Promise<VerificationResult | undefined>;
   getVerificationsByCustomerId(customerId: string): Promise<VerificationResult[]>;
   createVerificationResult(result: InsertVerificationResult): Promise<VerificationResult>;
+  
+  // OTP methods
+  createOtpVerification(otp: InsertOtpVerification): Promise<OtpVerification>;
+  getOtpVerification(customerId: string, otpCode: string): Promise<OtpVerification | undefined>;
+  updateOtpVerification(id: string, isVerified: boolean): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -96,6 +101,29 @@ export class DatabaseStorage implements IStorage {
       .values(insertResult)
       .returning();
     return result;
+  }
+
+  async createOtpVerification(insertOtp: InsertOtpVerification): Promise<OtpVerification> {
+    const [otp] = await db
+      .insert(otpVerifications)
+      .values(insertOtp)
+      .returning();
+    return otp;
+  }
+
+  async getOtpVerification(customerId: string, otpCode: string): Promise<OtpVerification | undefined> {
+    const [otp] = await db
+      .select()
+      .from(otpVerifications)
+      .where(and(eq(otpVerifications.customerId, customerId), eq(otpVerifications.otpCode, otpCode)));
+    return otp || undefined;
+  }
+
+  async updateOtpVerification(id: string, isVerified: boolean): Promise<void> {
+    await db
+      .update(otpVerifications)
+      .set({ isVerified })
+      .where(eq(otpVerifications.id, id));
   }
 }
 

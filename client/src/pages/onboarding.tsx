@@ -1,21 +1,50 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { StepIndicator } from "@/components/step-indicator";
 import { CustomerForm } from "@/components/customer-form";
 import { DocumentUpload } from "@/components/document-upload";
 import { VerificationProcess } from "@/components/verification-process";
 import { VerificationSidebar } from "@/components/verification-sidebar";
-import { type Customer } from "@shared/schema";
+import { OtpVerification } from "@/components/otp-verification";
+import { type Customer, type InsertCustomer } from "@shared/schema";
 
 export default function OnboardingPage() {
   const [currentStep, setCurrentStep] = useState(1);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [formData, setFormData] = useState<InsertCustomer | null>(null);
   const [uploadedDocuments, setUploadedDocuments] = useState<any[]>([]);
   const [verificationResults, setVerificationResults] = useState<any[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showOtpVerification, setShowOtpVerification] = useState(false);
+
+  // Load saved form data from localStorage on component mount
+  useEffect(() => {
+    const savedFormData = localStorage.getItem('customerFormData');
+    if (savedFormData) {
+      setFormData(JSON.parse(savedFormData));
+    }
+  }, []);
+
+  // Save form data to localStorage whenever it changes
+  useEffect(() => {
+    if (formData) {
+      localStorage.setItem('customerFormData', JSON.stringify(formData));
+    }
+  }, [formData]);
 
   const handleCustomerSubmit = (customerData: Customer) => {
     setCustomer(customerData);
+    setFormData(null); // Clear form data after successful submission
+    localStorage.removeItem('customerFormData');
     setCurrentStep(2);
+  };
+
+  const handleFormDataChange = (data: InsertCustomer) => {
+    setFormData(data);
+  };
+
+  const handleClearForm = () => {
+    setFormData(null);
+    localStorage.removeItem('customerFormData');
   };
 
   const handleDocumentsUploaded = (documents: any[]) => {
@@ -55,23 +84,52 @@ export default function OnboardingPage() {
     setCurrentStep(2);
   };
 
+  const handleStartNewVerification = () => {
+    setCurrentStep(1);
+    setCustomer(null);
+    setUploadedDocuments([]);
+    setVerificationResults([]);
+    setShowOtpVerification(false);
+    setIsProcessing(false);
+    // Don't clear form data - let user decide with clear button
+  };
+
+  const handleOtpVerificationComplete = () => {
+    setShowOtpVerification(false);
+    setCurrentStep(3);
+  };
+
+  const handleSkipOtpVerification = () => {
+    setShowOtpVerification(false);
+    setCurrentStep(3);
+  };
+
+  const handleShowOtpVerification = () => {
+    setShowOtpVerification(true);
+  };
+
   return (
-    <div className="bg-slate-50 min-h-screen">
+    <div className="min-h-screen animated-bg">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b border-slate-200">
+      <header className="bg-gradient-glass border-b border-slate-200/50 backdrop-blur-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-                <i className="fas fa-shield-alt text-white text-sm"></i>
+          <div className="flex justify-between items-center h-20">
+            <div className="flex items-center space-x-4">
+              <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center shadow-lg">
+                <i className="fas fa-shield-alt text-white text-lg"></i>
               </div>
-              <h1 className="text-xl font-semibold text-slate-900">SecureOnboard</h1>
+              <div>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-primary-600 to-primary-800 bg-clip-text text-transparent">
+                  SecureOnboard
+                </h1>
+                <p className="text-sm text-slate-600">AI-Powered Identity Verification</p>
+              </div>
             </div>
-            <nav className="hidden md:flex items-center space-x-6">
-              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">Dashboard</a>
-              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">Verifications</a>
-              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">Settings</a>
-              <button className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+            <nav className="hidden md:flex items-center space-x-8">
+              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Dashboard</a>
+              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Verifications</a>
+              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Settings</a>
+              <button className="btn-primary-enhanced text-white px-6 py-3 rounded-xl font-medium">
                 <i className="fas fa-user-plus mr-2"></i>New Customer
               </button>
             </nav>
@@ -80,14 +138,19 @@ export default function OnboardingPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <StepIndicator currentStep={currentStep} />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-12">
+          <StepIndicator currentStep={currentStep} />
+        </div>
         
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2">
             {currentStep === 1 && (
               <CustomerForm 
                 onSubmit={handleCustomerSubmit}
+                onFormDataChange={handleFormDataChange}
+                onClearForm={handleClearForm}
+                initialData={formData}
                 data-testid="customer-form"
               />
             )}
@@ -96,10 +159,19 @@ export default function OnboardingPage() {
               <DocumentUpload
                 customerId={customer.id}
                 onDocumentsUploaded={handleDocumentsUploaded}
-                onStartVerification={handleStartVerification}
+                onStartVerification={handleShowOtpVerification}
                 onBackToForm={handleBackToForm}
                 uploadedDocuments={uploadedDocuments}
                 data-testid="document-upload"
+              />
+            )}
+            
+            {showOtpVerification && customer && (
+              <OtpVerification
+                customer={customer}
+                onVerificationComplete={handleOtpVerificationComplete}
+                onSkipVerification={handleSkipOtpVerification}
+                data-testid="otp-verification"
               />
             )}
             
@@ -108,6 +180,7 @@ export default function OnboardingPage() {
                 isProcessing={isProcessing}
                 verificationResults={verificationResults}
                 onBackToUpload={handleBackToUpload}
+                customer={customer}
                 data-testid="verification-process"
               />
             )}
@@ -118,6 +191,7 @@ export default function OnboardingPage() {
               currentStep={currentStep}
               verificationResults={verificationResults}
               customer={customer}
+              onStartNewVerification={handleStartNewVerification}
               data-testid="verification-sidebar"
             />
           </div>

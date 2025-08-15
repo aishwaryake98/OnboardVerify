@@ -166,6 +166,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Send OTP
+  app.post("/api/customers/:customerId/send-otp", async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      const { otpType } = req.body;
+      
+      // Generate 6-digit OTP
+      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+      
+      // Save OTP to database
+      await storage.createOtpVerification({
+        customerId,
+        otpType,
+        otpCode,
+        expiresAt,
+      });
+      
+      // In a real application, you would send the OTP via email/SMS
+      // For demo purposes, we'll just log it
+      console.log(`OTP for customer ${customerId}: ${otpCode}`);
+      
+      res.json({ message: "OTP sent successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Verify OTP
+  app.post("/api/customers/:customerId/verify-otp", async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      const { otpCode } = req.body;
+      
+      const otpVerification = await storage.getOtpVerification(customerId, otpCode);
+      
+      if (!otpVerification) {
+        return res.status(400).json({ message: "Invalid OTP code" });
+      }
+      
+      if (new Date() > new Date(otpVerification.expiresAt)) {
+        return res.status(400).json({ message: "OTP code has expired" });
+      }
+      
+      if (otpVerification.isVerified) {
+        return res.status(400).json({ message: "OTP code already used" });
+      }
+      
+      // Mark OTP as verified
+      await storage.updateOtpVerification(otpVerification.id, true);
+      
+      res.json({ message: "OTP verified successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Download verification report
+  app.get("/api/customers/:customerId/download-report", async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      
+      const customer = await storage.getCustomer(customerId);
+      if (!customer) {
+        return res.status(404).json({ message: "Customer not found" });
+      }
+      
+      const verifications = await storage.getVerificationsByCustomerId(customerId);
+      const documents = await storage.getDocumentsByCustomerId(customerId);
+      
+      const report = {
+        customer,
+        verifications,
+        documents: documents.map(doc => ({
+          fileName: doc.fileName,
+          fileType: doc.fileType,
+          uploadedAt: doc.uploadedAt
+        })),
+        generatedAt: new Date().toISOString()
+      };
+      
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="verification-report-${customer.firstName}-${customer.lastName}.json"`);
+      res.json(report);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
