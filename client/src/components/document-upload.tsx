@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useErrorToast } from "@/hooks/use-error-toast";
 
 interface DocumentUploadProps {
   customerId: string;
@@ -21,6 +22,7 @@ export function DocumentUpload({
   uploadedDocuments,
 }: DocumentUploadProps) {
   const { toast } = useToast();
+  const { showError, showFileUploadError, showValidationError } = useErrorToast();
   const [files, setFiles] = useState<File[]>([]);
 
   const uploadMutation = useMutation({
@@ -45,10 +47,9 @@ export function DocumentUpload({
       setFiles([]);
     },
     onError: (error: any) => {
-      toast({
-        title: "Upload failed",
-        description: error.message || "Failed to upload documents",
-        variant: "destructive",
+      showError(error, {
+        title: "Document Upload Failed",
+        description: "Please try uploading your documents again."
       });
     },
   });
@@ -57,21 +58,13 @@ export function DocumentUpload({
     // Validate file size and type
     const validFiles = acceptedFiles.filter((file) => {
       if (file.size > 5 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: `${file.name} exceeds 5MB limit`,
-          variant: "destructive",
-        });
+        showFileUploadError(file.name, "File exceeds 5MB limit");
         return false;
       }
       
       const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
       if (!allowedTypes.includes(file.type)) {
-        toast({
-          title: "Invalid file type",
-          description: `${file.name} is not a supported format`,
-          variant: "destructive",
-        });
+        showFileUploadError(file.name, "Unsupported file format. Please use PDF, JPG, or PNG files");
         return false;
       }
       

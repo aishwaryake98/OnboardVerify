@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { Mail, Smartphone, CheckCircle, Clock } from "lucide-react";
 
 interface EnhancedOtpVerificationProps {
@@ -21,6 +22,7 @@ export function EnhancedOtpVerification({
   onVerificationComplete 
 }: EnhancedOtpVerificationProps) {
   const { toast } = useToast();
+  const { showError, showValidationError } = useErrorToast();
   const [otpCode, setOtpCode] = useState("");
   const [verificationMethod, setVerificationMethod] = useState<"EMAIL" | "MOBILE" | null>(null);
   const [otpSent, setOtpSent] = useState(false);
@@ -43,10 +45,9 @@ export function EnhancedOtpVerification({
       setVerificationMethod(variables);
     },
     onError: (error: any) => {
-      toast({
-        title: "Failed to send OTP",
-        description: error.message || "Please try again",
-        variant: "destructive",
+      showError(error, {
+        title: "Failed to Send Verification Code",
+        description: "Please check your connection and try again."
       });
     },
   });
@@ -78,10 +79,9 @@ export function EnhancedOtpVerification({
       }
     },
     onError: (error: any) => {
-      toast({
-        title: "Verification failed",
-        description: error.message || "Invalid OTP code",
-        variant: "destructive",
+      showError(error, {
+        title: "Verification Failed",
+        description: "Please check your code and try again."
       });
     },
   });
@@ -98,11 +98,7 @@ export function EnhancedOtpVerification({
 
   const handleVerifyOtp = () => {
     if (!otpCode || otpCode.length !== 6) {
-      toast({
-        title: "Invalid OTP",
-        description: "Please enter a 6-digit OTP code",
-        variant: "destructive",
-      });
+      showValidationError("OTP Code", "Please enter a 6-digit verification code");
       return;
     }
     verifyOtpMutation.mutate();

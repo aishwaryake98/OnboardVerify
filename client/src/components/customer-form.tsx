@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useErrorToast } from "@/hooks/use-error-toast";
 
 interface CustomerFormProps {
   onSubmit: (customer: Customer) => void;
@@ -32,6 +33,7 @@ const countryCodes = [
 
 export function CustomerForm({ onSubmit, onFormDataChange, onClearForm, initialData }: CustomerFormProps) {
   const { toast } = useToast();
+  const { showError, showValidationError } = useErrorToast();
   
   const form = useForm<InsertCustomer>({
     resolver: zodResolver(insertCustomerSchema),
@@ -74,10 +76,9 @@ export function CustomerForm({ onSubmit, onFormDataChange, onClearForm, initialD
       onSubmit(customer);
     },
     onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to save customer information",
-        variant: "destructive",
+      showError(error, {
+        title: "Failed to Save Customer Information",
+        description: "Please check your information and try again."
       });
     },
   });

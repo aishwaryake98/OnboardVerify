@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { Upload, Camera, CheckCircle } from "lucide-react";
 
 interface PhotoUploadProps {
@@ -14,6 +15,7 @@ interface PhotoUploadProps {
 
 export function PhotoUpload({ customerId, onPhotoUploaded }: PhotoUploadProps) {
   const { toast } = useToast();
+  const { showError, showFileUploadError } = useErrorToast();
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
 
   const uploadPhotoMutation = useMutation({
@@ -33,11 +35,14 @@ export function PhotoUpload({ customerId, onPhotoUploaded }: PhotoUploadProps) {
       onPhotoUploaded();
     },
     onError: (error: any) => {
-      toast({
-        title: "Upload failed",
-        description: error.message || "Failed to upload photo",
-        variant: "destructive",
-      });
+      if (uploadedFile) {
+        showFileUploadError(uploadedFile.name, error.message || "Unknown error");
+      } else {
+        showError(error, {
+          title: "Upload Failed",
+          description: "Failed to upload photo. Please try again."
+        });
+      }
     },
   });
 
