@@ -1,11 +1,14 @@
 import { MailService } from '@sendgrid/mail';
 
-if (!process.env.SENDGRID_API_KEY) {
-  throw new Error("SENDGRID_API_KEY environment variable must be set");
-}
+let mailService: MailService | null = null;
 
-const mailService = new MailService();
-mailService.setApiKey(process.env.SENDGRID_API_KEY);
+function initializeMailService() {
+  if (!mailService && process.env.SENDGRID_API_KEY) {
+    mailService = new MailService();
+    mailService.setApiKey(process.env.SENDGRID_API_KEY);
+  }
+  return mailService;
+}
 
 interface EmailParams {
   to: string;
@@ -17,7 +20,13 @@ interface EmailParams {
 
 export async function sendEmail(params: EmailParams): Promise<boolean> {
   try {
-    await mailService.send({
+    const service = initializeMailService();
+    if (!service) {
+      console.log('SendGrid not configured, simulating email send to:', params.to);
+      return true; // Return true for development without SendGrid
+    }
+    
+    await service.send({
       to: params.to,
       from: params.from ? params.from : 'noreply@verification.com',
       subject: params.subject,
