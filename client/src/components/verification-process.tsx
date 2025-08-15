@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { VerificationSuccess } from "@/components/verification-success";
 import { type Customer } from "@shared/schema";
 
 interface VerificationProcessProps {
@@ -8,6 +9,7 @@ interface VerificationProcessProps {
   verificationResults: any[];
   onBackToUpload: () => void;
   customer: Customer;
+  onStartNewVerification: () => void;
 }
 
 export function VerificationProcess({
@@ -15,6 +17,7 @@ export function VerificationProcess({
   verificationResults,
   onBackToUpload,
   customer,
+  onStartNewVerification,
 }: VerificationProcessProps) {
   const [progress, setProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState(0);
@@ -67,6 +70,27 @@ export function VerificationProcess({
       setCurrentStep(processingSteps.length);
     }
   }, [isProcessing, processingSteps.length]);
+
+  const handleDownloadReport = () => {
+    const link = document.createElement('a');
+    link.href = `/api/customers/${customer.id}/download-report`;
+    link.download = `verification-report-${customer.firstName}-${customer.lastName}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Show success state if verification is complete
+  if (!isProcessing && verificationResults.length > 0) {
+    return (
+      <VerificationSuccess
+        customer={customer}
+        verificationResults={verificationResults}
+        onStartNewVerification={onStartNewVerification}
+        onDownloadReport={handleDownloadReport}
+      />
+    );
+  }
 
   return (
     <Card className="bg-white rounded-xl shadow-sm border border-slate-200">
@@ -149,51 +173,21 @@ export function VerificationProcess({
           </div>
         </div>
 
-        {/* Results */}
-        {!isProcessing && verificationResults.length > 0 && (
-          <div className="mt-6 space-y-4" data-testid="verification-results">
-            <h4 className="font-medium text-slate-900">Verification Complete</h4>
-            {verificationResults.map((result, index) => (
-              <div
-                key={result.id}
-                className={`p-4 rounded-lg border ${
-                  result.overallStatus === "PASS"
-                    ? "bg-success-50 border-success-200"
-                    : result.overallStatus === "REVIEW"
-                    ? "bg-warning-50 border-warning-200"
-                    : "bg-error-50 border-error-200"
-                }`}
-                data-testid={`result-${index}`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-medium">Document {index + 1}</span>
-                  <span
-                    className={`px-2 py-1 text-xs rounded-full ${
-                      result.overallStatus === "PASS"
-                        ? "bg-success-100 text-success-800"
-                        : result.overallStatus === "REVIEW"
-                        ? "bg-warning-100 text-warning-800"
-                        : "bg-error-100 text-error-800"
-                    }`}
-                  >
-                    {result.overallStatus}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-600">
-                  Overall Score: {result.overallScore}
-                </p>
-                {result.aiAnalysis && (
-                  <p className="text-sm text-slate-600 mt-2">
-                    AI Analysis: {result.aiAnalysis}
-                  </p>
-                )}
+        {/* Processing notification */}
+        {isProcessing && (
+          <div className="mt-6 p-4 bg-primary-50 rounded-lg border border-primary-200">
+            <div className="flex items-center space-x-3">
+              <div className="w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
+              <div>
+                <p className="font-medium text-primary-900">Processing in Progress</p>
+                <p className="text-sm text-primary-700">Please wait while we verify your documents...</p>
               </div>
-            ))}
+            </div>
           </div>
         )}
 
         {/* Actions */}
-        <div className="flex justify-between mt-6 pt-4 border-t border-slate-200">
+        <div className="flex justify-start mt-6 pt-4 border-t border-slate-200">
           <Button
             type="button"
             variant="ghost"
@@ -205,25 +199,6 @@ export function VerificationProcess({
             <i className="fas fa-arrow-left mr-2"></i>
             Back to Upload
           </Button>
-          
-          {!isProcessing && verificationResults.length > 0 && (
-            <Button
-              type="button"
-              onClick={() => {
-                const link = document.createElement('a');
-                link.href = `/api/customers/${customer.id}/download-report`;
-                link.download = `verification-report-${customer.firstName}-${customer.lastName}.json`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-              }}
-              className="bg-primary-600 text-white px-6 py-2 rounded-lg hover:bg-primary-700 transition-colors"
-              data-testid="button-download-report"
-            >
-              <i className="fas fa-download mr-2"></i>
-              Download Report
-            </Button>
-          )}
         </div>
       </CardContent>
     </Card>

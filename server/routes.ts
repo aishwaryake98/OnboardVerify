@@ -102,14 +102,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Perform fuzzy matching
           const fuzzyResults = performFuzzyMatching(customer, extractedText);
 
-          let aiAnalysis = null;
-          let finalStatus = fuzzyResults.overallStatus;
+          // Always perform AI verification for document authenticity and validity
+          const aiResult = await performAIVerification(customer, extractedText, fuzzyResults);
+          let aiAnalysis = aiResult.analysis;
+          let finalStatus = aiResult.decision;
 
-          // If fuzzy matching is unclear, use AI verification
-          if (fuzzyResults.overallStatus === "REVIEW") {
-            const aiResult = await performAIVerification(customer, extractedText, fuzzyResults);
-            aiAnalysis = aiResult.analysis;
-            finalStatus = aiResult.decision;
+          // Use AI decision unless fuzzy matching is very poor
+          if (fuzzyResults.overallScore < 0.3) {
+            finalStatus = "FAIL";
+            aiAnalysis = `Low fuzzy match score (${Math.round(fuzzyResults.overallScore * 100)}%). ${aiAnalysis}`;
           }
 
           // Save verification result

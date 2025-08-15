@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { Link } from "wouter";
 import { StepIndicator } from "@/components/step-indicator";
 import { CustomerForm } from "@/components/customer-form";
 import { DocumentUpload } from "@/components/document-upload";
 import { VerificationProcess } from "@/components/verification-process";
 import { VerificationSidebar } from "@/components/verification-sidebar";
 import { OtpVerification } from "@/components/otp-verification";
+import { Button } from "@/components/ui/button";
 import { type Customer, type InsertCustomer } from "@shared/schema";
 
 export default function OnboardingPage() {
@@ -94,9 +96,32 @@ export default function OnboardingPage() {
     // Don't clear form data - let user decide with clear button
   };
 
-  const handleOtpVerificationComplete = () => {
+  const handleOtpVerificationComplete = async () => {
     setShowOtpVerification(false);
     setCurrentStep(3);
+    
+    // Automatically start verification after OTP completion
+    if (customer && uploadedDocuments.length > 0) {
+      setIsProcessing(true);
+      
+      try {
+        const response = await fetch(`/api/customers/${customer.id}/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        
+        if (!response.ok) {
+          throw new Error('Verification failed');
+        }
+        
+        const data = await response.json();
+        setVerificationResults(data.verificationResults);
+      } catch (error) {
+        console.error('Verification error:', error);
+      } finally {
+        setIsProcessing(false);
+      }
+    }
   };
 
   const handleSkipOtpVerification = () => {
@@ -115,9 +140,11 @@ export default function OnboardingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center shadow-lg">
-                <i className="fas fa-shield-alt text-white text-lg"></i>
-              </div>
+              <Link href="/">
+                <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center shadow-lg cursor-pointer">
+                  <i className="fas fa-shield-alt text-white text-lg"></i>
+                </div>
+              </Link>
               <div>
                 <h1 className="text-2xl font-bold bg-gradient-to-r from-primary-600 to-primary-800 bg-clip-text text-transparent">
                   SecureOnboard
@@ -126,12 +153,14 @@ export default function OnboardingPage() {
               </div>
             </div>
             <nav className="hidden md:flex items-center space-x-8">
-              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Dashboard</a>
-              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Verifications</a>
-              <a href="#" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Settings</a>
-              <button className="btn-primary-enhanced text-white px-6 py-3 rounded-xl font-medium">
-                <i className="fas fa-user-plus mr-2"></i>New Customer
-              </button>
+              <Link href="/dashboard" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Dashboard</Link>
+              <Link href="/verifications" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Verifications</Link>
+              <Link href="/settings" className="text-slate-600 hover:text-primary-600 transition-all duration-300 font-medium">Settings</Link>
+              <Link href="/new-customer">
+                <Button className="btn-primary-enhanced text-white px-6 py-3 rounded-xl font-medium">
+                  <i className="fas fa-user-plus mr-2"></i>New Customer
+                </Button>
+              </Link>
             </nav>
           </div>
         </div>
@@ -181,6 +210,7 @@ export default function OnboardingPage() {
                 verificationResults={verificationResults}
                 onBackToUpload={handleBackToUpload}
                 customer={customer}
+                onStartNewVerification={handleStartNewVerification}
                 data-testid="verification-process"
               />
             )}

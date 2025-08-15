@@ -19,7 +19,7 @@ export async function performAIVerification(
 ): Promise<AIVerificationResult> {
   try {
     const prompt = `
-You are an expert document verification system. Analyze the following customer information against extracted document text and fuzzy matching results to determine if this is a valid identity verification.
+You are an expert document verification system. Your primary task is to verify document authenticity and validate identity information. Analyze the customer information against the extracted document text to determine validity.
 
 CUSTOMER INFORMATION:
 - Name: ${customer.firstName} ${customer.lastName}
@@ -37,15 +37,33 @@ FUZZY MATCHING RESULTS:
 - Date of Birth Match: ${fuzzyResults.fieldMatches.dateOfBirth.status} (Score: ${fuzzyResults.fieldMatches.dateOfBirth.score})
 - Address Match: ${fuzzyResults.fieldMatches.address.status} (Score: ${fuzzyResults.fieldMatches.address.score})
 
-Please analyze this information and provide your decision. Consider:
-1. Are there reasonable explanations for any mismatches (e.g., different address formats, nicknames, OCR errors)?
-2. Do the core identity elements (name, DOB) have strong matches?
-3. Is there sufficient evidence to verify this person's identity?
+PLEASE VERIFY:
+1. DOCUMENT AUTHENTICITY: Does the extracted text appear to come from a legitimate government-issued identity document? Look for:
+   - Proper document structure and format
+   - Official language patterns
+   - Consistent information layout
+   - Signs of tampering or forgery
+
+2. IDENTITY VALIDATION: Do the core identity elements match?
+   - Name variations (nicknames, middle names, prefixes)
+   - Date format differences
+   - Address format variations
+   - OCR misreading corrections
+
+3. QUALITY ASSESSMENT: Is the document quality sufficient for reliable verification?
+   - Clear text extraction
+   - Minimal OCR errors
+   - Complete information
+
+DECISION CRITERIA:
+- PASS: Document appears authentic AND identity clearly matches
+- FAIL: Document appears fraudulent OR major identity mismatches
+- REVIEW: Document quality issues OR minor discrepancies requiring human review
 
 Respond with JSON in this exact format:
 {
   "decision": "PASS" | "FAIL" | "REVIEW",
-  "analysis": "Detailed explanation of your reasoning",
+  "analysis": "Detailed explanation covering document authenticity, identity validation, and reasoning",
   "confidence": 0.0-1.0
 }
 `;
