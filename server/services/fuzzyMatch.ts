@@ -81,7 +81,9 @@ function findBestNameMatch(customer: Customer, text: string): { status: string; 
 }
 
 function findBestDateMatch(customer: Customer, text: string): { status: string; score: number; extracted?: string } {
-  const targetDate = new Date(customer.dateOfBirth);
+  // Customer DOB is in DD-MM-YYYY format, convert to Date object
+  const [day, month, year] = customer.dateOfBirth.split('-').map(Number);
+  const targetDate = new Date(year, month - 1, day); // month is 0-indexed
   const dateRegex = /\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})\b|\b(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})\b/g;
   
   let bestScore = 0;
@@ -165,11 +167,11 @@ function levenshteinDistance(str1: string, str2: string): number {
 }
 
 function parseFlexibleDate(dateStr: string): Date | null {
-  // Try various date formats
+  // Try various date formats, prioritizing DD/MM/YYYY to match our customer format
   const formats = [
-    /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/, // MM/DD/YYYY or DD/MM/YYYY
+    /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/, // DD/MM/YYYY or MM/DD/YYYY
     /^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/, // YYYY/MM/DD
-    /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})$/, // MM/DD/YY or DD/MM/YY
+    /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})$/, // DD/MM/YY or MM/DD/YY
   ];
 
   for (const format of formats) {

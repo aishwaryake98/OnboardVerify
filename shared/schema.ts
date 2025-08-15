@@ -29,6 +29,7 @@ export const documents = pgTable("documents", {
   fileSize: integer("file_size").notNull(),
   filePath: text("file_path").notNull(),
   extractedText: text("extracted_text"),
+  documentType: text("document_type").notNull().default("DOCUMENT"), // DOCUMENT or PHOTO
   uploadedAt: timestamp("uploaded_at").defaultNow(),
 });
 
@@ -65,7 +66,7 @@ export const insertCustomerSchema = createInsertSchema(customers).omit({
 }).extend({
   firstName: z.string().min(1, "First name is required").max(100),
   lastName: z.string().min(1, "Last name is required").max(100),
-  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format"),
+  dateOfBirth: z.string().regex(/^\d{2}-\d{2}-\d{4}$/, "Date must be in DD-MM-YYYY format"),
   address: z.string().min(10, "Please provide a complete address").max(500),
   countryCode: z.string().regex(/^\+\d{1,4}$/, "Invalid country code"),
   mobile: z.string().min(10, "Mobile number must be at least 10 digits").max(15),

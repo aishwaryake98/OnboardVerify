@@ -1,7 +1,7 @@
 import { type User, type InsertUser, type Customer, type InsertCustomer, type Document, type InsertDocument, type VerificationResult, type InsertVerificationResult, type OtpVerification, type InsertOtpVerification } from "@shared/schema";
 import { db } from "./db";
 import { users, customers, documents, verificationResults, otpVerifications } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -27,7 +27,9 @@ export interface IStorage {
   // OTP methods
   createOtpVerification(otp: InsertOtpVerification): Promise<OtpVerification>;
   getOtpVerification(customerId: string, otpCode: string): Promise<OtpVerification | undefined>;
+  getLatestOtpVerification(customerId: string, otpType: string): Promise<OtpVerification | undefined>;
   updateOtpVerification(id: string, isVerified: boolean): Promise<void>;
+  markOtpAsVerified(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -119,10 +121,27 @@ export class DatabaseStorage implements IStorage {
     return otp || undefined;
   }
 
+  async getLatestOtpVerification(customerId: string, otpType: string): Promise<OtpVerification | undefined> {
+    const [otp] = await db
+      .select()
+      .from(otpVerifications)
+      .where(and(eq(otpVerifications.customerId, customerId), eq(otpVerifications.otpType, otpType)))
+      .orderBy(desc(otpVerifications.createdAt))
+      .limit(1);
+    return otp || undefined;
+  }
+
   async updateOtpVerification(id: string, isVerified: boolean): Promise<void> {
     await db
       .update(otpVerifications)
       .set({ isVerified })
+      .where(eq(otpVerifications.id, id));
+  }
+
+  async markOtpAsVerified(id: string): Promise<void> {
+    await db
+      .update(otpVerifications)
+      .set({ isVerified: true })
       .where(eq(otpVerifications.id, id));
   }
 }

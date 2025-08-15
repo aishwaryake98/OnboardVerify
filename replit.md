@@ -6,6 +6,15 @@ This is a document verification system built with React and Express.js that proc
 
 Preferred communication style: Simple, everyday language.
 
+# Recent Changes (August 15, 2025)
+
+## Enhanced Features Implemented
+- **Photo Upload & AI Verification**: Customers can now upload photos which are verified against submitted documents using OpenAI GPT-4o vision capabilities
+- **Date Format Update**: Changed date of birth format from YYYY-MM-DD to DD-MM-YYYY as requested (e.g., 22-03-1998)
+- **Email/Mobile OTP Verification**: Implemented comprehensive OTP system with SendGrid email integration and SMS simulation
+- **Enhanced Document Processing**: Added support for document type classification (DOCUMENT vs PHOTO)
+- **Improved Fuzzy Matching**: Updated algorithm to handle DD-MM-YYYY date format with multiple format variations
+
 # System Architecture
 
 ## Frontend Architecture

@@ -166,14 +166,27 @@ export function CustomerForm({ onSubmit, onFormDataChange, onClearForm, initialD
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="text-sm font-medium text-slate-700">
-                    Date of Birth *
+                    Date of Birth * (DD-MM-YYYY)
                   </FormLabel>
                   <FormControl>
                     <Input
                       {...field}
-                      type="date"
+                      type="text"
+                      placeholder="DD-MM-YYYY (e.g., 22-03-1998)"
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
                       data-testid="input-date-of-birth"
+                      onChange={(e) => {
+                        // Format the date input to DD-MM-YYYY
+                        let value = e.target.value.replace(/\D/g, '');
+                        if (value.length >= 2) {
+                          value = value.slice(0, 2) + '-' + value.slice(2);
+                        }
+                        if (value.length >= 5) {
+                          value = value.slice(0, 5) + '-' + value.slice(5, 9);
+                        }
+                        field.onChange(value);
+                      }}
+                      maxLength={10}
                     />
                   </FormControl>
                   <FormMessage />

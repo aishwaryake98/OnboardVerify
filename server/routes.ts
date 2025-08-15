@@ -6,6 +6,8 @@ import { uploadMiddleware } from "./middleware/upload";
 import { extractTextFromDocument } from "./services/ocr";
 import { performFuzzyMatching } from "./services/fuzzyMatch";
 import { performAIVerification } from "./services/aiVerification";
+import { verifyPhotoAgainstDocuments } from "./services/photoVerification";
+import { sendOTP, verifyOTP } from "./services/otpService";
 import path from "path";
 import fs from "fs";
 
@@ -41,6 +43,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/customers/:customerId/documents", uploadMiddleware, async (req, res) => {
     try {
       const { customerId } = req.params;
+      const { documentType = "DOCUMENT" } = req.body;
       const files = req.files as Express.Multer.File[];
 
       if (!files || files.length === 0) {
@@ -63,6 +66,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fileType: file.mimetype,
           fileSize: file.size,
           filePath: file.path,
+          documentType: documentType, // DOCUMENT or PHOTO
         });
 
         uploadedDocuments.push(document);
@@ -171,25 +175,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/customers/:customerId/send-otp", async (req, res) => {
     try {
       const { customerId } = req.params;
-      const { otpType } = req.body;
+      const { type } = req.body; // EMAIL or MOBILE
+
+      if (!type || !['EMAIL', 'MOBILE'].includes(type)) {
+        return res.status(400).json({ message: "Invalid OTP type. Must be EMAIL or MOBILE" });
+      }
+
+      const result = await sendOTP(customerId, type);
       
-      // Generate 6-digit OTP
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-      
-      // Save OTP to database
-      await storage.createOtpVerification({
-        customerId,
-        otpType,
-        otpCode,
-        expiresAt,
-      });
-      
-      // In a real application, you would send the OTP via email/SMS
-      // For demo purposes, we'll just log it
-      console.log(`OTP for customer ${customerId}: ${otpCode}`);
-      
-      res.json({ message: "OTP sent successfully" });
+      if (result.success) {
+        res.json({ message: result.message });
+      } else {
+        res.status(400).json({ message: result.message });
+      }
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
@@ -199,26 +197,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/customers/:customerId/verify-otp", async (req, res) => {
     try {
       const { customerId } = req.params;
-      const { otpCode } = req.body;
-      
-      const otpVerification = await storage.getOtpVerification(customerId, otpCode);
-      
-      if (!otpVerification) {
-        return res.status(400).json({ message: "Invalid OTP code" });
+      const { otpCode, type } = req.body; // otpCode and type (EMAIL or MOBILE)
+
+      if (!otpCode || !type || !['EMAIL', 'MOBILE'].includes(type)) {
+        return res.status(400).json({ message: "OTP code and valid type are required" });
       }
+
+      const result = await verifyOTP(customerId, otpCode, type);
       
-      if (new Date() > new Date(otpVerification.expiresAt)) {
-        return res.status(400).json({ message: "OTP code has expired" });
+      if (result.success) {
+        res.json({ message: result.message, verified: true });
+      } else {
+        res.status(400).json({ message: result.message, verified: false });
       }
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Photo verification against documents
+  app.post("/api/customers/:customerId/verify-photo", async (req, res) => {
+    try {
+      const { customerId } = req.params;
       
-      if (otpVerification.isVerified) {
-        return res.status(400).json({ message: "OTP code already used" });
+      // Get customer and all documents
+      const customer = await storage.getCustomer(customerId);
+      if (!customer) {
+        return res.status(404).json({ message: "Customer not found" });
       }
+
+      const allDocuments = await storage.getDocumentsByCustomerId(customerId);
       
-      // Mark OTP as verified
-      await storage.updateOtpVerification(otpVerification.id, true);
-      
-      res.json({ message: "OTP verified successfully" });
+      // Separate photos and documents
+      const photos = allDocuments.filter(doc => doc.documentType === 'PHOTO');
+      const documents = allDocuments.filter(doc => doc.documentType === 'DOCUMENT');
+
+      if (photos.length === 0) {
+        return res.status(400).json({ message: "No photos found for verification" });
+      }
+
+      if (documents.length === 0) {
+        return res.status(400).json({ message: "No documents found for comparison" });
+      }
+
+      // Verify the latest photo against documents
+      const latestPhoto = photos[photos.length - 1];
+      const photoVerificationResult = await verifyPhotoAgainstDocuments(
+        customer, 
+        latestPhoto.filePath, 
+        documents
+      );
+
+      res.json({ 
+        photoVerification: photoVerificationResult,
+        photoId: latestPhoto.id 
+      });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }

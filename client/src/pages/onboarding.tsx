@@ -6,6 +6,8 @@ import { DocumentUpload } from "@/components/document-upload";
 import { VerificationProcess } from "@/components/verification-process";
 import { VerificationSidebar } from "@/components/verification-sidebar";
 import { OtpVerification } from "@/components/otp-verification";
+import { PhotoUpload } from "@/components/photo-upload";
+import { EnhancedOtpVerification } from "@/components/enhanced-otp-verification";
 import { Button } from "@/components/ui/button";
 import { type Customer, type InsertCustomer } from "@shared/schema";
 
@@ -185,14 +187,28 @@ export default function OnboardingPage() {
             )}
             
             {currentStep === 2 && customer && (
-              <DocumentUpload
-                customerId={customer.id}
-                onDocumentsUploaded={handleDocumentsUploaded}
-                onStartVerification={handleShowOtpVerification}
-                onBackToForm={handleBackToForm}
-                uploadedDocuments={uploadedDocuments}
-                data-testid="document-upload"
-              />
+              <div className="space-y-6">
+                <DocumentUpload
+                  customerId={customer.id}
+                  onDocumentsUploaded={handleDocumentsUploaded}
+                  onStartVerification={handleShowOtpVerification}
+                  onBackToForm={handleBackToForm}
+                  uploadedDocuments={uploadedDocuments}
+                  data-testid="document-upload"
+                />
+                <PhotoUpload
+                  customerId={customer.id}
+                  onPhotoUploaded={() => {}}
+                />
+                <EnhancedOtpVerification
+                  customerId={customer.id}
+                  customerEmail={customer.email}
+                  customerMobile={`${customer.countryCode}${customer.mobile}`}
+                  onVerificationComplete={(type) => {
+                    console.log(`${type} verification completed`);
+                  }}
+                />
+              </div>
             )}
             
             {showOtpVerification && customer && (
